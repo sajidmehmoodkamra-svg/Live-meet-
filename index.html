@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0f0a1e" />
-  <title>LiveMeet — پرائیویٹ ویڈیو کال اور چیٹ ایپ</title>
+  <title>LiveMeet — Video Call, Friends & Translate</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap');
     body {
@@ -35,71 +38,110 @@
 </head>
 <body class="flex flex-col min-h-screen">
 
-  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full text-sm font-medium shadow-xl bg-fuchsia-600 text-white transition-all"></div>
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full text-sm font-medium shadow-xl bg-fuchsia-600 text-white transition-all text-center max-w-[90vw]"></div>
 
-  <header class="glass sticky top-0 z-30 px-4 py-3 flex items-center justify-between gap-2">
-    <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-600 flex items-center justify-center shadow-lg">
+  <header class="glass sticky top-0 z-30 px-3 py-2.5 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-600 flex items-center justify-center shadow-lg">
         <i data-lucide="video" class="w-5 h-5 text-white"></i>
       </div>
-      <div>
+      <div class="min-w-0">
         <h1 class="text-base font-bold leading-tight">LiveMeet</h1>
-        <p id="conn-badge" class="text-[11px] text-slate-300">آف لائن — کمرہ شروع کریں</p>
+        <p id="conn-badge" class="text-[11px] text-slate-300 truncate">لاگ ان کریں</p>
       </div>
     </div>
 
-    <div class="flex items-center gap-2">
-      <div class="glass px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-semibold">
+    <div class="flex items-center gap-1.5 shrink-0">
+      <select id="lang-select" aria-label="Language" class="glass rounded-full px-2.5 py-1.5 text-xs font-medium text-white bg-slate-900/80 focus:outline-none">
+        <option value="ur">اردو</option>
+        <option value="en">English</option>
+        <option value="ar">العربية</option>
+        <option value="hi">हिन्दी</option>
+      </select>
+      <div class="glass px-2.5 py-1.5 rounded-full flex items-center gap-1 text-xs font-semibold">
         <span class="text-cyan-300">💎</span>
         <span id="hdr-diamonds">1,000</span>
       </div>
-      <div class="glass px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-semibold">
+      <div class="glass px-2.5 py-1.5 rounded-full flex items-center gap-1 text-xs font-semibold">
         <span class="text-amber-300">🪙</span>
         <span id="hdr-beans">0</span>
       </div>
     </div>
   </header>
 
-  <main class="flex-1 max-w-2xl w-full mx-auto p-3 pb-24 space-y-3">
+  <section id="auth-screen" class="flex-1 max-w-md w-full mx-auto p-4 flex flex-col justify-center">
+    <div class="glass rounded-3xl p-5 space-y-4 shadow-2xl">
+      <div class="text-center space-y-1">
+        <h2 id="t-auth-title" class="text-lg font-bold text-white">LiveMeet میں خوش آمدید</h2>
+        <p id="t-auth-sub" class="text-xs text-slate-300">نئے دوستوں سے ملنے کے لیے اکاؤنٹ بنائیں یا لاگ ان کریں</p>
+      </div>
 
-    <section id="tab-call" class="space-y-3">
-      <div id="setup-card" class="glass rounded-2xl p-4 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-fuchsia-200">پرائیویٹ ویڈیو روم سیٹ اپ</h2>
-          <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">مفت WebRTC</span>
-        </div>
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-white/5">
+        <button type="button" id="auth-tab-signup" class="py-2 rounded-lg text-xs font-semibold bg-fuchsia-600 text-white transition">نیا اکاؤنٹ (Sign Up)</button>
+        <button type="button" id="auth-tab-login" class="py-2 rounded-lg text-xs font-semibold text-slate-300 transition">لاگ ان (Login)</button>
+      </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <form id="auth-form" class="space-y-3">
+        <div id="signup-fields" class="space-y-3">
           <div>
-            <label for="in-name" class="block text-xs text-slate-300 mb-1">آپ کا نام</label>
-            <input id="in-name" type="text" value="علی" placeholder="مثلاً علی یا سارہ" class="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-fuchsia-400" />
+            <label id="t-lbl-name" for="auth-name" class="block text-xs text-slate-300 mb-1">آپ کا نام</label>
+            <input id="auth-name" type="text" placeholder="مثلاً سارہ یا علی" class="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-fuchsia-400" />
           </div>
           <div>
-            <label for="in-room" class="block text-xs text-slate-300 mb-1">خفیہ کمرہ کوڈ (دونوں ایک ہی لکھیں)</label>
-            <input id="in-room" type="text" value="7860" placeholder="مثلاً 7860" dir="ltr" class="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-fuchsia-400 text-left" />
+            <label id="t-lbl-gender" for="auth-gender" class="block text-xs text-slate-300 mb-1">جنس</label>
+            <select id="auth-gender" class="w-full rounded-xl bg-slate-900 border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-fuchsia-400">
+              <option value="female">لڑکی (Female)</option>
+              <option value="male">لڑکا (Male)</option>
+            </select>
           </div>
         </div>
 
         <div>
-          <span class="block text-xs text-slate-300 mb-1.5">اپنا کردار منتخب کریں</span>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" id="role-host" class="role-btn py-2.5 px-3 rounded-xl border border-fuchsia-500 bg-fuchsia-500/25 text-sm font-semibold flex items-center justify-center gap-2 transition">
-              <i data-lucide="crown" class="w-4 h-4 text-amber-300"></i>
-              <span>میزبان (Host)</span>
-            </button>
-            <button type="button" id="role-guest" class="role-btn py-2.5 px-3 rounded-xl border border-white/15 bg-white/5 text-sm font-semibold flex items-center justify-center gap-2 transition">
-              <i data-lucide="phone-outgoing" class="w-4 h-4 text-cyan-300"></i>
-              <span>کالر (Guest)</span>
-            </button>
-          </div>
+          <label id="t-lbl-email" for="auth-email" class="block text-xs text-slate-300 mb-1">ای میل</label>
+          <input id="auth-email" type="email" required placeholder="name@example.com" dir="ltr" class="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-fuchsia-400 text-left" />
         </div>
 
-        <button type="button" id="btn-start-call" class="w-full py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:from-fuchsia-500 hover:to-violet-500 font-semibold text-sm shadow-lg flex items-center justify-center gap-2 transition active:scale-[0.99]">
-          <i data-lucide="video" class="w-4 h-4"></i>
-          <span id="btn-start-text">کمرہ کھولیں اور انتظار کریں</span>
-        </button>
+        <div>
+          <label id="t-lbl-pass" for="auth-pass" class="block text-xs text-slate-300 mb-1">پاسورڈ (کم از کم 6 حروف)</label>
+          <input id="auth-pass" type="password" required minlength="6" placeholder="••••••" dir="ltr" class="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-fuchsia-400 text-left" />
+        </div>
+
+        <button type="submit" id="btn-auth-submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:from-fuchsia-500 hover:to-violet-500 font-semibold text-sm shadow-lg transition">اکاؤنٹ بنائیں</button>
+      </form>
+    </div>
+  </section>
+
+  <main id="app-main" class="hidden flex-1 max-w-2xl w-full mx-auto p-3 pb-24 space-y-3">
+
+    <section id="tab-lobby" class="space-y-3">
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 id="t-lobby-title" class="text-sm font-bold text-fuchsia-200">آن لائن نئے دوست</h2>
+            <p id="my-profile-line" class="text-[11px] text-slate-300">خوش آمدید</p>
+          </div>
+          <button type="button" id="btn-random-match" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:from-fuchsia-500 hover:to-pink-500 text-xs font-semibold shadow-lg flex items-center gap-1.5 transition">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span id="t-btn-random">رینڈم میچ</span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex gap-1.5">
+            <button type="button" data-filter="all" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-fuchsia-600 text-white">سب</button>
+            <button type="button" data-filter="female" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-slate-300">لڑکیاں</button>
+            <button type="button" data-filter="male" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-slate-300">لڑکے</button>
+          </div>
+          <button type="button" id="btn-logout" class="text-xs text-rose-300 hover:underline">لاگ آؤٹ</button>
+        </div>
       </div>
 
+      <div id="users-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="glass rounded-2xl p-6 text-center text-xs text-slate-400 col-span-full">آن لائن صارفین لوڈ ہو رہے ہیں...</div>
+      </div>
+    </section>
+
+    <section id="tab-call" class="hidden space-y-3">
       <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-white/15 aspect-[9/12] sm:aspect-video max-h-[62vh] w-full flex items-center justify-center">
         <video id="remote-video" autoplay playsinline class="w-full h-full object-cover hidden"></video>
 
@@ -107,7 +149,7 @@
           <div class="w-16 h-16 mx-auto rounded-full bg-white/10 flex items-center justify-center">
             <i data-lucide="user-round" class="w-8 h-8 text-fuchsia-300"></i>
           </div>
-          <p id="placeholder-text" class="text-sm text-slate-300">کال شروع کرنے کے لیے اوپر بٹن دبائیں</p>
+          <p id="placeholder-text" class="text-sm text-slate-300">لابی سے کسی دوست کو کال کریں یا کال آنے کا انتظار کریں</p>
         </div>
 
         <div class="absolute top-3 left-3 w-24 sm:w-32 aspect-[3/4] rounded-xl overflow-hidden bg-slate-900 border-2 border-white/25 shadow-xl">
@@ -127,13 +169,13 @@
         </div>
 
         <div class="absolute inset-x-0 bottom-3 flex items-center justify-center gap-3 px-4">
-          <button type="button" id="btn-mic" class="w-11 h-11 rounded-full glass flex items-center justify-center hover:bg-white/20 transition" title="مائیک">
+          <button type="button" id="btn-mic" class="w-11 h-11 rounded-full glass flex items-center justify-center hover:bg-white/20 transition" title="Mic">
             <i data-lucide="mic" class="w-5 h-5"></i>
           </button>
-          <button type="button" id="btn-cam" class="w-11 h-11 rounded-full glass flex items-center justify-center hover:bg-white/20 transition" title="کیمرہ">
+          <button type="button" id="btn-cam" class="w-11 h-11 rounded-full glass flex items-center justify-center hover:bg-white/20 transition" title="Camera">
             <i data-lucide="video" class="w-5 h-5"></i>
           </button>
-          <button type="button" id="btn-end" class="w-12 h-11 rounded-full bg-rose-600 hover:bg-rose-500 flex items-center justify-center shadow-lg transition" title="کال بند کریں">
+          <button type="button" id="btn-end" class="w-12 h-11 rounded-full bg-rose-600 hover:bg-rose-500 flex items-center justify-center shadow-lg transition" title="End">
             <i data-lucide="phone-off" class="w-5 h-5 text-white"></i>
           </button>
         </div>
@@ -141,28 +183,28 @@
 
       <div class="glass rounded-2xl p-3">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-semibold text-slate-300">لائیو گفٹ بھیجیں</span>
-          <span class="text-[11px] text-slate-400">کالر کے ڈائمنڈز سے میزبان کو بینز ملیں گے</span>
+          <span id="t-gifts-title" class="text-xs font-semibold text-slate-300">لائیو گفٹ بھیجیں</span>
+          <span id="t-gifts-sub" class="text-[11px] text-slate-400">آپ کے ڈائمنڈز سے دوست کو بینز ملیں گے</span>
         </div>
         <div class="grid grid-cols-4 gap-2">
-          <button type="button" data-gift="گلاب" data-emoji="🌹" data-cost="10" class="gift-btn glass hover:bg-white/15 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 transition active:scale-95">
+          <button type="button" data-gift-key="rose" data-emoji="🌹" data-cost="10" class="gift-btn glass hover:bg-white/15 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 transition active:scale-95">
             <span class="text-xl">🌹</span>
-            <span class="text-[11px] font-medium">گلاب</span>
+            <span class="gift-name text-[11px] font-medium">گلاب</span>
             <span class="text-[10px] text-cyan-300">10 💎</span>
           </button>
-          <button type="button" data-gift="دل" data-emoji="💖" data-cost="50" class="gift-btn glass hover:bg-white/15 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 transition active:scale-95">
+          <button type="button" data-gift-key="heart" data-emoji="💖" data-cost="50" class="gift-btn glass hover:bg-white/15 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 transition active:scale-95">
             <span class="text-xl">💖</span>
-            <span class="text-[11px] font-medium">دل</span>
+            <span class="gift-name text-[11px] font-medium">دل</span>
             <span class="text-[10px] text-cyan-300">50 💎</span>
           </button>
-          <button type="button" data-gift="تاج" data-emoji="👑" data-cost="200" class="gift-btn glass hover:bg-white/15 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 transition active:scale-95">
+          <button type="button" data-gift-key="crown" data-emoji="👑" data-cost="200" class="gift-btn glass hover:bg-white/15 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 transition active:scale-95">
             <span class="text-xl">👑</span>
-            <span class="text-[11px] font-medium">تاج</span>
+            <span class="gift-name text-[11px] font-medium">تاج</span>
             <span class="text-[10px] text-cyan-300">200 💎</span>
           </button>
-          <button type="button" data-gift="ہیرا" data-emoji="💎" data-cost="500" class="gift-btn glass hover:bg-white/15 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 transition active:scale-95">
+          <button type="button" data-gift-key="diamond" data-emoji="💎" data-cost="500" class="gift-btn glass hover:bg-white/15 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 transition active:scale-95">
             <span class="text-xl">💎</span>
-            <span class="text-[11px] font-medium">ہیرا</span>
+            <span class="gift-name text-[11px] font-medium">ہیرا</span>
             <span class="text-[10px] text-cyan-300">500 💎</span>
           </button>
         </div>
@@ -171,18 +213,24 @@
 
     <section id="tab-chat" class="hidden space-y-3">
       <div class="glass rounded-2xl p-3 flex flex-col h-[68vh]">
-        <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/10">
-          <h2 class="text-sm font-semibold">لائیو میسج چیٹ</h2>
-          <span id="chat-status" class="text-[11px] text-slate-400">کمرہ جڑنے پر پیغامات فوری جائیں گے</span>
+        <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
+          <div>
+            <h2 id="t-chat-title" class="text-sm font-semibold">لائیو میسج چیٹ</h2>
+            <span id="chat-status" class="text-[11px] text-slate-400">کال جڑنے پر پیغامات فوری جائیں گے</span>
+          </div>
+          <button type="button" id="btn-auto-trans" aria-pressed="true" class="px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-fuchsia-600/40 border border-fuchsia-400/50 text-fuchsia-100 flex items-center gap-1.5 transition">
+            <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+            <span id="t-auto-trans">خودکار ترجمہ: آن</span>
+          </button>
         </div>
 
         <div id="chat-messages" class="flex-1 overflow-y-auto space-y-2 pr-1 text-sm">
-          <div class="text-center text-xs text-slate-400 py-6">ابھی کوئی پیغام نہیں۔ کال یا کمرہ جوڑ کر بات چیت شروع کریں۔</div>
+          <div id="t-chat-empty" class="text-center text-xs text-slate-400 py-6">ابھی کوئی پیغام نہیں۔ کسی آن لائن دوست کو کال کر کے بات چیت شروع کریں۔</div>
         </div>
 
         <form id="chat-form" class="mt-3 flex gap-2">
           <input id="chat-input" type="text" placeholder="اپنا پیغام لکھیں..." class="flex-1 rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-fuchsia-400" />
-          <button type="submit" class="px-4 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-sm font-semibold text-white transition">بھیجیں</button>
+          <button id="t-btn-send" type="submit" class="px-4 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-sm font-semibold text-white transition">بھیجیں</button>
         </form>
       </div>
     </section>
@@ -192,8 +240,8 @@
         <div class="w-12 h-12 mx-auto rounded-full bg-fuchsia-500/20 flex items-center justify-center">
           <i data-lucide="shield-check" class="w-6 h-6 text-fuchsia-300"></i>
         </div>
-        <h2 class="text-base font-bold">ایڈمن کنٹرول پینل</h2>
-        <p class="text-xs text-slate-300">ایڈمن پینل کھولنے کے لیے پن درج کریں (ڈیفالٹ پن: <span class="font-mono text-fuchsia-300">1234</span>)</p>
+        <h2 id="t-adm-title" class="text-base font-bold">ایڈمن کنٹرول پینل</h2>
+        <p id="t-adm-sub" class="text-xs text-slate-300">ایڈمن پینل کھولنے کے لیے پن درج کریں (ڈیفالٹ پن: 1234)</p>
         <div class="max-w-xs mx-auto flex gap-2">
           <input id="in-pin" type="password" inputmode="numeric" placeholder="PIN" dir="ltr" class="flex-1 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-center text-sm text-white focus:outline-none focus:border-fuchsia-400" />
           <button type="button" id="btn-unlock" class="px-4 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-sm font-semibold">کھولیں</button>
@@ -203,17 +251,17 @@
       <div id="admin-panel" class="hidden space-y-3">
         <div class="grid grid-cols-2 gap-2.5">
           <div class="glass rounded-2xl p-3.5">
-            <div class="text-xs text-slate-300">کل کال منٹس</div>
+            <div id="t-adm-mins" class="text-xs text-slate-300">کل کال منٹس</div>
             <div id="adm-mins" class="text-xl font-bold mt-1">0</div>
           </div>
           <div class="glass rounded-2xl p-3.5">
-            <div class="text-xs text-slate-300">میزبان کی کل کمائی</div>
+            <div id="t-adm-beans" class="text-xs text-slate-300">میری کمائی (بینز)</div>
             <div id="adm-beans" class="text-xl font-bold mt-1 text-amber-300">0 🪙</div>
           </div>
         </div>
 
         <div class="glass rounded-2xl p-4 space-y-3">
-          <h3 class="text-sm font-semibold">والٹ میں مفت ڈائمنڈز شامل کریں</h3>
+          <h3 id="t-adm-add-title" class="text-sm font-semibold">اپنے والٹ میں مفت ڈائمنڈز شامل کریں</h3>
           <div class="grid grid-cols-3 gap-2">
             <button type="button" data-add="100" class="add-dia-btn glass hover:bg-white/15 py-2 rounded-xl text-xs font-semibold text-cyan-300">+100 💎</button>
             <button type="button" data-add="500" class="add-dia-btn glass hover:bg-white/15 py-2 rounded-xl text-xs font-semibold text-cyan-300">+500 💎</button>
@@ -222,14 +270,14 @@
         </div>
 
         <div class="glass rounded-2xl p-4 space-y-3">
-          <h3 class="text-sm font-semibold">ریٹ اور کمیشن سیٹنگز</h3>
+          <h3 id="t-adm-settings-title" class="text-sm font-semibold">ریٹ اور کمیشن سیٹنگز</h3>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="adm-rate" class="block text-xs text-slate-300 mb-1">کال ریٹ (💎/منٹ)</label>
+              <label id="t-adm-rate-lbl" for="adm-rate" class="block text-xs text-slate-300 mb-1">کال ریٹ (💎/منٹ)</label>
               <input id="adm-rate" type="number" min="0" value="20" dir="ltr" class="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-sm text-white text-left" />
             </div>
             <div>
-              <label for="adm-share" class="block text-xs text-slate-300 mb-1">میزبان کا حصہ (%)</label>
+              <label id="t-adm-share-lbl" for="adm-share" class="block text-xs text-slate-300 mb-1">میزبان کا حصہ (%)</label>
               <input id="adm-share" type="number" min="10" max="100" value="60" dir="ltr" class="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-sm text-white text-left" />
             </div>
           </div>
@@ -243,19 +291,23 @@
 
   </main>
 
-  <nav class="glass fixed bottom-0 inset-x-0 z-30 border-t border-white/15 px-4 py-2">
-    <div class="max-w-2xl mx-auto grid grid-cols-3 gap-2">
-      <button type="button" data-tab="tab-call" class="nav-btn py-2 rounded-xl bg-fuchsia-600/30 text-fuchsia-200 text-xs font-semibold flex flex-col items-center gap-1">
+  <nav id="app-nav" class="hidden glass fixed bottom-0 inset-x-0 z-30 border-t border-white/15 px-3 py-2">
+    <div class="max-w-2xl mx-auto grid grid-cols-4 gap-1.5">
+      <button type="button" data-tab="tab-lobby" class="nav-btn py-2 rounded-xl bg-fuchsia-600/30 text-fuchsia-200 text-[11px] font-semibold flex flex-col items-center gap-1">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span id="t-nav-lobby">دوست</span>
+      </button>
+      <button type="button" data-tab="tab-call" class="nav-btn py-2 rounded-xl text-slate-300 hover:bg-white/10 text-[11px] font-semibold flex flex-col items-center gap-1">
         <i data-lucide="video" class="w-4 h-4"></i>
-        <span>ویڈیو کال</span>
+        <span id="t-nav-call">ویڈیو کال</span>
       </button>
-      <button type="button" data-tab="tab-chat" class="nav-btn py-2 rounded-xl text-slate-300 hover:bg-white/10 text-xs font-semibold flex flex-col items-center gap-1">
+      <button type="button" data-tab="tab-chat" class="nav-btn py-2 rounded-xl text-slate-300 hover:bg-white/10 text-[11px] font-semibold flex flex-col items-center gap-1">
         <i data-lucide="message-circle" class="w-4 h-4"></i>
-        <span>چیٹ</span>
+        <span id="t-nav-chat">چیٹ</span>
       </button>
-      <button type="button" data-tab="tab-admin" class="nav-btn py-2 rounded-xl text-slate-300 hover:bg-white/10 text-xs font-semibold flex flex-col items-center gap-1">
+      <button type="button" data-tab="tab-admin" class="nav-btn py-2 rounded-xl text-slate-300 hover:bg-white/10 text-[11px] font-semibold flex flex-col items-center gap-1">
         <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-        <span>ایڈمن</span>
+        <span id="t-nav-admin">ایڈمن</span>
       </button>
     </div>
   </nav>
@@ -263,11 +315,80 @@
   <script>
     lucide.createIcons();
 
+    const firebaseConfig = {
+      apiKey: "AIzaSyD_x675nPy32QYH9iU0DSs_sPQ8MUn0Syw",
+      authDomain: "live-meet-2dee9.firebaseapp.com",
+      projectId: "live-meet-2dee9",
+      storageBucket: "live-meet-2dee9.firebasestorage.app",
+      messagingSenderId: "793956087049",
+      appId: "1:793956087049:web:b78a039381a283efec8fd8"
+    };
+
+    let auth = null;
+    let db = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        auth = firebase.auth();
+        db = firebase.firestore();
+      }
+    } catch (e) {}
+
+    const I18N = {
+      ur: {
+        dir: 'rtl',
+        navLobby: 'دوست', navCall: 'ویڈیو کال', navChat: 'چیٹ', navAdmin: 'ایڈمن',
+        lobbyTitle: 'آن لائن نئے دوست', btnRandom: 'رینڈم میچ',
+        giftsTitle: 'لائیو گفٹ بھیجیں', giftsSub: 'آپ کے ڈائمنڈز سے دوست کو بینز ملیں گے',
+        gifts: { rose: 'گلاب', heart: 'دل', crown: 'تاج', diamond: 'ہیرا' },
+        chatTitle: 'لائیو میسج چیٹ', btnSend: 'بھیجیں',
+        autoOn: 'خودکار ترجمہ: آن', autoOff: 'خودکار ترجمہ: آف', transPrefix: 'ترجمہ',
+        admTitle: 'ایڈمن کنٹرول پینل', btnUnlock: 'کھولیں',
+        admMins: 'کل کال منٹس', admBeans: 'میری کمائی (بینز)'
+      },
+      en: {
+        dir: 'ltr',
+        navLobby: 'Friends', navCall: 'Video Call', navChat: 'Chat', navAdmin: 'Admin',
+        lobbyTitle: 'Online New Friends', btnRandom: 'Random Match',
+        giftsTitle: 'Send Live Gift', giftsSub: 'Your diamonds convert to Host beans',
+        gifts: { rose: 'Rose', heart: 'Heart', crown: 'Crown', diamond: 'Diamond' },
+        chatTitle: 'Live Message Chat', btnSend: 'Send',
+        autoOn: 'Auto-Translate: ON', autoOff: 'Auto-Translate: OFF', transPrefix: 'Translated',
+        admTitle: 'Admin Control Panel', btnUnlock: 'Unlock',
+        admMins: 'Total Call Minutes', admBeans: 'My Earnings (Beans)'
+      },
+      ar: {
+        dir: 'rtl',
+        navLobby: 'الأصدقاء', navCall: 'فيديو', navChat: 'دردشة', navAdmin: 'المشرف',
+        lobbyTitle: 'أصدقاء جدد متصلون', btnRandom: 'مطابقة عشوائية',
+        giftsTitle: 'أرسل هدية مباشرة', giftsSub: 'تتحول ماساتك إلى نقاط للمضيف',
+        gifts: { rose: 'وردة', heart: 'قلب', crown: 'تاج', diamond: 'ماسة' },
+        chatTitle: 'الدردشة المباشرة', btnSend: 'إرسال',
+        autoOn: 'الترجمة التلقائية: تشغيل', autoOff: 'الترجمة التلقائية: إيقاف', transPrefix: 'الترجمة',
+        admTitle: 'لوحة تحكم المشرف', btnUnlock: 'فتح',
+        admMins: 'إجمالي دقائق المكالمة', admBeans: 'أرباحي (نقاط)'
+      },
+      hi: {
+        dir: 'ltr',
+        navLobby: 'दोस्त', navCall: 'वीडियो कॉल', navChat: 'चैट', navAdmin: 'एडमिन',
+        lobbyTitle: 'ऑनलाइन नए दोस्त', btnRandom: 'रैंडम मैच',
+        giftsTitle: 'लाइव गिफ्ट भेजें', giftsSub: 'आपके डायमंड्स होस्ट के बीन्स में बदलते हैं',
+        gifts: { rose: 'गुलाब', heart: 'दिल', crown: 'ताज', diamond: 'हीरा' },
+        chatTitle: 'लाइव मैसेज चैट', btnSend: 'भेजें',
+        autoOn: 'ऑटो-अनुवाद: चालू', autoOff: 'ऑटो-अनुवाद: बंद', transPrefix: 'अनुवाद',
+        admTitle: 'एडमिन कंट्रोल पैनल', btnUnlock: 'खोलें',
+        admMins: 'कुल कॉल मिनट', admBeans: 'मेरी कमाई (बीन्स)'
+      }
+    };
+
     const state = {
-      role: 'host',
-      diamonds: 1000,
-      beans: 0,
-      totalMinutes: 0,
+      lang: 'ur',
+      autoTranslate: true,
+      authMode: 'signup',
+      user: null,
+      profile: { name: 'User', gender: 'male', diamonds: 1000, beans: 0, totalMinutes: 0 },
+      filter: 'all',
+      onlineUsers: [],
       ratePerMin: 20,
       hostSharePct: 60,
       micOn: true,
@@ -277,85 +398,206 @@
       localStream: null,
       activeCall: null,
       dataConn: null,
-      timerId: null
+      timerId: null,
+      unsubUsers: null
     };
 
     try {
-      const saved = localStorage.getItem('livemeet_state_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        Object.assign(state, {
-          diamonds: typeof parsed.diamonds === 'number' ? parsed.diamonds : 1000,
-          beans: typeof parsed.beans === 'number' ? parsed.beans : 0,
-          totalMinutes: typeof parsed.totalMinutes === 'number' ? parsed.totalMinutes : 0,
-          ratePerMin: typeof parsed.ratePerMin === 'number' ? parsed.ratePerMin : 20,
-          hostSharePct: typeof parsed.hostSharePct === 'number' ? parsed.hostSharePct : 60
-        });
-      }
+      const savedLang = localStorage.getItem('livemeet_lang');
+      if (savedLang && I18N[savedLang]) state.lang = savedLang;
     } catch (e) {}
-
-    function saveState() {
-      try {
-        localStorage.setItem('livemeet_state_v1', JSON.stringify({
-          diamonds: state.diamonds,
-          beans: state.beans,
-          totalMinutes: state.totalMinutes,
-          ratePerMin: state.ratePerMin,
-          hostSharePct: state.hostSharePct
-        }));
-      } catch (e) {}
-    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.add('hidden'), 3000);
+      el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function applyLang() {
+      const t = I18N[state.lang] || I18N.ur;
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = t.dir;
+      document.getElementById('lang-select').value = state.lang;
+      document.getElementById('t-nav-lobby').textContent = t.navLobby;
+      document.getElementById('t-nav-call').textContent = t.navCall;
+      document.getElementById('t-nav-chat').textContent = t.navChat;
+      document.getElementById('t-nav-admin').textContent = t.navAdmin;
+      document.getElementById('t-lobby-title').textContent = t.lobbyTitle;
+      document.getElementById('t-btn-random').textContent = t.btnRandom;
+      document.getElementById('t-gifts-title').textContent = t.giftsTitle;
+      document.getElementById('t-gifts-sub').textContent = t.giftsSub;
+      document.querySelectorAll('.gift-btn').forEach(btn => {
+        const k = btn.dataset.giftKey;
+        btn.querySelector('.gift-name').textContent = t.gifts[k] || k;
+      });
+      document.getElementById('t-chat-title').textContent = t.chatTitle;
+      document.getElementById('t-btn-send').textContent = t.btnSend;
+      document.getElementById('t-auto-trans').textContent = state.autoTranslate ? t.autoOn : t.autoOff;
+      document.getElementById('t-adm-title').textContent = t.admTitle;
+      document.getElementById('btn-unlock').textContent = t.btnUnlock;
+      document.getElementById('t-adm-mins').textContent = t.admMins;
+      document.getElementById('t-adm-beans').textContent = t.admBeans;
     }
 
     function syncUI() {
-      document.getElementById('hdr-diamonds').textContent = state.diamonds.toLocaleString('en-US');
-      document.getElementById('hdr-beans').textContent = state.beans.toLocaleString('en-US');
-      document.getElementById('adm-mins').textContent = state.totalMinutes.toLocaleString('en-US');
-      document.getElementById('adm-beans').textContent = `${state.beans.toLocaleString('en-US')} 🪙`;
-      document.getElementById('adm-rate').value = state.ratePerMin;
-      document.getElementById('adm-share').value = state.hostSharePct;
+      document.getElementById('hdr-diamonds').textContent = (state.profile.diamonds || 0).toLocaleString('en-US');
+      document.getElementById('hdr-beans').textContent = (state.profile.beans || 0).toLocaleString('en-US');
+      document.getElementById('adm-mins').textContent = (state.profile.totalMinutes || 0).toLocaleString('en-US');
+      document.getElementById('adm-beans').textContent = `${(state.profile.beans || 0).toLocaleString('en-US')} 🪙`;
+      document.getElementById('my-profile-line').textContent = `${state.profile.name} (${state.profile.gender === 'female' ? '👩' : '👨'})`;
+    }
+
+    function switchTab(tabId) {
+      ['tab-lobby', 'tab-call', 'tab-chat', 'tab-admin'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== tabId);
+      });
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const active = b.dataset.tab === tabId;
+        b.classList.toggle('bg-fuchsia-600/30', active);
+        b.classList.toggle('text-fuchsia-200', active);
+        b.classList.toggle('text-slate-300', !active);
+      });
     }
 
     document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('lang-select').addEventListener('change', e => {
+      state.lang = e.target.value;
+      try { localStorage.setItem('livemeet_lang', state.lang); } catch (err) {}
+      applyLang();
+      if (state.user && db) {
+        db.collection('users').doc(state.user.uid).update({ lang: state.lang }).catch(() => {});
+      }
+    });
+
+    document.getElementById('btn-auto-trans').addEventListener('click', () => {
+      state.autoTranslate = !state.autoTranslate;
+      const btn = document.getElementById('btn-auto-trans');
+      btn.setAttribute('aria-pressed', String(state.autoTranslate));
+      applyLang();
+    });
+
+    const tabSignup = document.getElementById('auth-tab-signup');
+    const tabLogin = document.getElementById('auth-tab-login');
+    const signupFields = document.getElementById('signup-fields');
+    const authSubmitBtn = document.getElementById('btn-auth-submit');
+
+    tabSignup.addEventListener('click', () => {
+      state.authMode = 'signup';
+      tabSignup.className = 'py-2 rounded-lg text-xs font-semibold bg-fuchsia-600 text-white transition';
+      tabLogin.className = 'py-2 rounded-lg text-xs font-semibold text-slate-300 transition';
+      signupFields.classList.remove('hidden');
+      authSubmitBtn.textContent = 'اکاؤنٹ بنائیں';
+    });
+
+    tabLogin.addEventListener('click', () => {
+      state.authMode = 'login';
+      tabLogin.className = 'py-2 rounded-lg text-xs font-semibold bg-fuchsia-600 text-white transition';
+      tabSignup.className = 'py-2 rounded-lg text-xs font-semibold text-slate-300 transition';
+      signupFields.classList.add('hidden');
+      authSubmitBtn.textContent = 'لاگ ان کریں';
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!auth) {
+        showToast('Firebase لوڈ نہیں ہو سکا');
+        return;
+      }
+      const email = document.getElementById('auth-email').value.trim();
+      const pass = document.getElementById('auth-pass').value;
+      const name = document.getElementById('auth-name').value.trim() || 'User';
+      const gender = document.getElementById('auth-gender').value;
+
+      try {
+        if (state.authMode === 'signup') {
+          const cred = await auth.createUserWithEmailAndPassword(email, pass);
+          await db.collection('users').doc(cred.user.uid).set({
+            uid: cred.user.uid,
+            name,
+            gender,
+            lang: state.lang,
+            diamonds: 1000,
+            beans: 0,
+            totalMinutes: 0,
+            online: true,
+            peerId: `lm-${cred.user.uid}`
+          });
+        } else {
+          await auth.signInWithEmailAndPassword(email, pass);
+        }
+      } catch (err) {
+        showToast(err.message || 'Authentication error');
+      }
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', async () => {
+      if (state.user && db) {
+        await db.collection('users').doc(state.user.uid).update({ online: false }).catch(() => {});
+      }
+      if (state.peer) { try { state.peer.destroy(); } catch (e) {} }
+      if (auth) await auth.signOut();
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        const target = btn.dataset.tab;
-        ['tab-call', 'tab-chat', 'tab-admin'].forEach(id => {
-          document.getElementById(id).classList.toggle('hidden', id !== target);
+        state.filter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          const active = b.dataset.filter === state.filter;
+          b.className = active
+            ? 'filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-fuchsia-600 text-white'
+            : 'filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-slate-300';
         });
-        document.querySelectorAll('.nav-btn').forEach(b => {
-          b.classList.remove('bg-fuchsia-600/30', 'text-fuchsia-200');
-          b.classList.add('text-slate-300');
-        });
-        btn.classList.add('bg-fuchsia-600/30', 'text-fuchsia-200');
-        btn.classList.remove('text-slate-300');
+        renderUsers();
       });
     });
 
-    const btnHost = document.getElementById('role-host');
-    const btnGuest = document.getElementById('role-guest');
-    const startText = document.getElementById('btn-start-text');
-
-    function setRole(role) {
-      state.role = role;
-      if (role === 'host') {
-        btnHost.className = 'role-btn py-2.5 px-3 rounded-xl border border-fuchsia-500 bg-fuchsia-500/25 text-sm font-semibold flex items-center justify-center gap-2 transition';
-        btnGuest.className = 'role-btn py-2.5 px-3 rounded-xl border border-white/15 bg-white/5 text-sm font-semibold flex items-center justify-center gap-2 transition';
-        startText.textContent = 'کمرہ کھولیں اور انتظار کریں';
-      } else {
-        btnGuest.className = 'role-btn py-2.5 px-3 rounded-xl border border-cyan-400 bg-cyan-500/20 text-sm font-semibold flex items-center justify-center gap-2 transition';
-        btnHost.className = 'role-btn py-2.5 px-3 rounded-xl border border-white/15 bg-white/5 text-sm font-semibold flex items-center justify-center gap-2 transition';
-        startText.textContent = 'میزبان کو کال ملائیں';
+    function renderUsers() {
+      const grid = document.getElementById('users-grid');
+      const others = state.onlineUsers.filter(u => {
+        if (state.user && u.uid === state.user.uid) return false;
+        if (state.filter !== 'all' && u.gender !== state.filter) return false;
+        return true;
+      });
+      if (!others.length) {
+        grid.innerHTML = '<div class="glass rounded-2xl p-6 text-center text-xs text-slate-400 col-span-full">ابھی کوئی اور دوست آن لائن نہیں۔ دوسرے موبائل پر اکاؤنٹ بنا کر لاگ ان کریں!</div>';
+        return;
       }
+      grid.innerHTML = '';
+      others.forEach(u => {
+        const card = document.createElement('div');
+        card.className = 'glass rounded-2xl p-3.5 flex items-center justify-between gap-2';
+        card.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-full bg-fuchsia-500/25 flex items-center justify-center text-lg shrink-0">${u.gender === 'female' ? '👩' : '👨'}</div>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold truncate">${u.name || 'Friend'}</div>
+              <div class="text-[11px] text-emerald-300 flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>Online • ${(u.lang || 'ur').toUpperCase()}</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="call-user-btn px-3.5 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-xs font-semibold text-white shrink-0">کال کریں</button>
+        `;
+        card.querySelector('.call-user-btn').addEventListener('click', () => callPeer(u.peerId, u.name));
+        grid.appendChild(card);
+      });
     }
-    btnHost.addEventListener('click', () => setRole('host'));
-    btnGuest.addEventListener('click', () => setRole('guest'));
+
+    document.getElementById('btn-random-match').addEventListener('click', () => {
+      const pool = state.onlineUsers.filter(u => state.user && u.uid !== state.user.uid && (state.filter === 'all' || u.gender === state.filter));
+      if (!pool.length) {
+        showToast('ابھی میچنگ کے لیے کوئی دوسرا صارف آن لائن نہیں');
+        return;
+      }
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      callPeer(pick.peerId, pick.name);
+    });
 
     async function initMedia() {
       if (state.localStream) return state.localStream;
@@ -365,24 +607,113 @@
         document.getElementById('local-video').srcObject = stream;
         return stream;
       } catch (err) {
-        showToast('کیمرہ یا مائیک کی اجازت نہیں ملی — صرف ٹیکسٹ چیٹ چلے گی');
+        showToast('Camera/Mic blocked — chat still works');
         return null;
       }
     }
 
-    function appendChat(sender, text, isMine) {
-      const box = document.getElementById('chat-messages');
-      if (box.firstElementChild && box.firstElementChild.classList.contains('text-center')) {
-        box.innerHTML = '';
+    function initPeerForUser(uid) {
+      if (typeof Peer === 'undefined') return;
+      if (state.peer) { try { state.peer.destroy(); } catch (e) {} }
+      const peer = new Peer(`lm-${uid}`);
+      state.peer = peer;
+
+      peer.on('open', () => {
+        document.getElementById('conn-badge').textContent = 'آن لائن — کال کے لیے تیار';
+      });
+      peer.on('connection', conn => wireDataConn(conn));
+      peer.on('call', async call => {
+        const stream = await initMedia();
+        call.answer(stream || undefined);
+        switchTab('tab-call');
+        attachRemoteCall(call);
+      });
+      peer.on('error', err => {
+        showToast('Peer error: ' + (err.type || 'network'));
+      });
+    }
+
+    async function callPeer(targetPeerId, targetName) {
+      if (!state.peer) {
+        showToast('ویڈیو سروس تیار ہو رہی ہے...');
+        return;
       }
+      switchTab('tab-call');
+      const stream = await initMedia();
+      document.getElementById('placeholder-text').textContent = `${targetName} کو کال ملائی جا رہی ہے...`;
+      const conn = state.peer.connect(targetPeerId);
+      wireDataConn(conn);
+      if (stream) {
+        const call = state.peer.call(targetPeerId, stream);
+        attachRemoteCall(call);
+      }
+    }
+
+    async function translateText(text, sourceLang, targetLang) {
+      if (!text || !sourceLang || !targetLang || sourceLang === targetLang) return null;
+      try {
+        const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=' + encodeURIComponent(sourceLang + '|' + targetLang);
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const json = await res.json();
+        const translated = json && json.responseData && json.responseData.translatedText;
+        return translated && translated !== text ? translated : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function appendChat(sender, text, isMine, translatedText) {
+      const box = document.getElementById('chat-messages');
+      const emptyEl = document.getElementById('t-chat-empty');
+      if (emptyEl) emptyEl.remove();
+
       const row = document.createElement('div');
       row.className = `flex ${isMine ? 'justify-start' : 'justify-end'}`;
       const bubble = document.createElement('div');
-      bubble.className = `max-w-[80%] px-3 py-2 rounded-2xl text-xs sm:text-sm ${isMine ? 'bg-fuchsia-600/80 text-white' : 'bg-white/15 text-slate-100'}`;
-      bubble.textContent = `${sender}: ${text}`;
+      bubble.className = `max-w-[82%] px-3 py-2 rounded-2xl text-xs sm:text-sm space-y-1 ${isMine ? 'bg-fuchsia-600/80 text-white' : 'bg-white/15 text-slate-100'}`;
+
+      const mainLine = document.createElement('div');
+      mainLine.textContent = `${sender}: ${text}`;
+      bubble.appendChild(mainLine);
+
+      if (translatedText) {
+        const t = I18N[state.lang] || I18N.ur;
+        const subLine = document.createElement('div');
+        subLine.className = 'text-[11px] text-fuchsia-200 border-t border-white/15 pt-1';
+        subLine.textContent = `${t.transPrefix}: ${translatedText}`;
+        bubble.appendChild(subLine);
+      }
+
       row.appendChild(bubble);
       box.appendChild(row);
       box.scrollTop = box.scrollHeight;
+    }
+
+    function wireDataConn(conn) {
+      state.dataConn = conn;
+      conn.on('open', () => showToast('دوست سے رابطہ جڑ گیا!'));
+      conn.on('data', async data => {
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'chat') {
+          let translated = null;
+          if (state.autoTranslate && data.lang && data.lang !== state.lang) {
+            translated = await translateText(data.text, data.lang, state.lang);
+          }
+          appendChat(data.sender || 'Friend', data.text, false, translated);
+        } else if (data.type === 'gift') {
+          const earned = Math.round(data.cost * (state.hostSharePct / 100));
+          state.profile.beans = (state.profile.beans || 0) + earned;
+          syncUI();
+          if (state.user && db) {
+            db.collection('users').doc(state.user.uid).update({ beans: state.profile.beans }).catch(() => {});
+          }
+          const t = I18N[state.lang] || I18N.ur;
+          const gName = (t.gifts && t.gifts[data.giftKey]) || data.name;
+          showGiftBanner(data.emoji, `${data.sender || 'Friend'} → ${gName}!`);
+          appendChat('LiveMeet', `${data.sender || 'Friend'} ${data.emoji} ${gName} (${data.cost} 💎)`, false, null);
+        }
+      });
     }
 
     function showGiftBanner(emoji, label) {
@@ -404,40 +735,10 @@
         const s = String(state.callSeconds % 60).padStart(2, '0');
         document.getElementById('call-timer').textContent = `${m}:${s}`;
         if (state.callSeconds % 60 === 0) {
-          state.totalMinutes += 1;
-          const earned = Math.round(state.ratePerMin * (state.hostSharePct / 100));
-          if (state.role === 'guest') {
-            state.diamonds = Math.max(0, state.diamonds - state.ratePerMin);
-          } else {
-            state.beans += earned;
-          }
-          saveState();
+          state.profile.totalMinutes = (state.profile.totalMinutes || 0) + 1;
           syncUI();
         }
       }, 1000);
-    }
-
-    function wireDataConn(conn) {
-      state.dataConn = conn;
-      conn.on('open', () => {
-        document.getElementById('chat-status').textContent = 'براہِ راست چیٹ جڑ گئی ہے';
-        showToast('رابطہ جڑ گیا!');
-      });
-      conn.on('data', data => {
-        if (!data || typeof data !== 'object') return;
-        if (data.type === 'chat') {
-          appendChat(data.sender || 'ساتھی', data.text, false);
-        } else if (data.type === 'gift') {
-          const earned = Math.round(data.cost * (state.hostSharePct / 100));
-          if (state.role === 'host') {
-            state.beans += earned;
-            saveState();
-            syncUI();
-          }
-          showGiftBanner(data.emoji, `${data.sender || 'ساتھی'} نے ${data.name} بھیجا!`);
-          appendChat('سسٹم', `${data.sender || 'ساتھی'} نے ${data.emoji} ${data.name} (${data.cost} 💎) بھیجا`, false);
-        }
-      });
     }
 
     function attachRemoteCall(call) {
@@ -447,7 +748,7 @@
         rv.srcObject = remoteStream;
         rv.classList.remove('hidden');
         document.getElementById('video-placeholder').classList.add('hidden');
-        document.getElementById('conn-badge').textContent = 'لائیو ویڈیو کال جاری ہے';
+        document.getElementById('conn-badge').textContent = 'LIVE';
         startCallTimer();
       });
       call.on('close', endCallCleanup);
@@ -458,106 +759,46 @@
       document.getElementById('timer-badge').classList.add('hidden');
       document.getElementById('remote-video').classList.add('hidden');
       document.getElementById('video-placeholder').classList.remove('hidden');
-      document.getElementById('placeholder-text').textContent = 'کال ختم ہو گئی۔ دوبارہ شروع کرنے کے لیے بٹن دبائیں';
-      document.getElementById('conn-badge').textContent = 'آف لائن — کمرہ بند ہے';
+      document.getElementById('conn-badge').textContent = 'آن لائن — کال کے لیے تیار';
     }
-
-    document.getElementById('btn-start-call').addEventListener('click', async () => {
-      const room = document.getElementById('in-room').value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
-      if (!room) {
-        showToast('براہ کرم کمرہ کوڈ لکھیں');
-        return;
-      }
-      if (typeof Peer === 'undefined') {
-        showToast('نیٹ ورک سے ویڈیو سروس لوڈ نہیں ہو سکی');
-        return;
-      }
-      if (state.peer) {
-        try { state.peer.destroy(); } catch (e) {}
-      }
-
-      const stream = await initMedia();
-      const hostId = `livemeet-room-${room}-host`;
-      const guestId = `livemeet-room-${room}-guest-${Math.floor(100 + Math.random() * 900)}`;
-      const myId = state.role === 'host' ? hostId : guestId;
-
-      document.getElementById('conn-badge').textContent = 'سرور سے جڑ رہا ہے...';
-      document.getElementById('placeholder-text').textContent = state.role === 'host'
-        ? `کمرہ ${room} کھل گیا ہے — کالر کے جڑنے کا انتظار ہے...`
-        : `کمرہ ${room} کے میزبان کو کال ملائی جا رہی ہے...`;
-
-      const peer = new Peer(myId);
-      state.peer = peer;
-
-      peer.on('open', () => {
-        if (state.role === 'host') {
-          document.getElementById('conn-badge').textContent = `کمرہ ${room} آن لائن (انتظار)`;
-          showToast(`کمرہ ${room} تیار ہے`);
-        } else {
-          const conn = peer.connect(hostId);
-          wireDataConn(conn);
-          if (stream) {
-            const call = peer.call(hostId, stream);
-            attachRemoteCall(call);
-          }
-        }
-      });
-
-      peer.on('connection', conn => wireDataConn(conn));
-
-      peer.on('call', call => {
-        call.answer(stream || undefined);
-        attachRemoteCall(call);
-      });
-
-      peer.on('error', err => {
-        showToast('کنکشن میں مسئلہ: ' + (err.type || 'نیٹ ورک چیک کریں'));
-      });
-    });
 
     document.getElementById('btn-mic').addEventListener('click', () => {
       state.micOn = !state.micOn;
-      if (state.localStream) {
-        state.localStream.getAudioTracks().forEach(t => { t.enabled = state.micOn; });
-      }
-      showToast(state.micOn ? 'مائیک آن ہے' : 'مائیک میوٹ کر دیا گیا');
+      if (state.localStream) state.localStream.getAudioTracks().forEach(t => { t.enabled = state.micOn; });
+      showToast(state.micOn ? 'Mic ON' : 'Mic Muted');
     });
 
     document.getElementById('btn-cam').addEventListener('click', () => {
       state.camOn = !state.camOn;
-      if (state.localStream) {
-        state.localStream.getVideoTracks().forEach(t => { t.enabled = state.camOn; });
-      }
-      showToast(state.camOn ? 'کیمرہ آن ہے' : 'کیمرہ بند کر دیا گیا');
+      if (state.localStream) state.localStream.getVideoTracks().forEach(t => { t.enabled = state.camOn; });
+      showToast(state.camOn ? 'Camera ON' : 'Camera OFF');
     });
 
     document.getElementById('btn-end').addEventListener('click', () => {
       if (state.activeCall) { try { state.activeCall.close(); } catch (e) {} }
-      if (state.peer) { try { state.peer.destroy(); } catch (e) {} }
       endCallCleanup();
-      showToast('کال بند کر دی گئی');
     });
 
     document.querySelectorAll('.gift-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        const name = btn.dataset.gift;
+        const giftKey = btn.dataset.giftKey;
         const emoji = btn.dataset.emoji;
         const cost = parseInt(btn.dataset.cost, 10);
-        if (state.diamonds < cost) {
-          showToast('ڈائمنڈز کم ہیں — ایڈمن پینل سے مفت شامل کریں');
+        if ((state.profile.diamonds || 0) < cost) {
+          showToast('ڈائمنڈز کم ہیں — ایڈمن سے شامل کریں');
           return;
         }
-        state.diamonds -= cost;
-        const myName = document.getElementById('in-name').value.trim() || 'میں';
-        if (state.role === 'host') {
-          state.beans += Math.round(cost * (state.hostSharePct / 100));
-        }
-        saveState();
+        const t = I18N[state.lang] || I18N.ur;
+        const name = (t.gifts && t.gifts[giftKey]) || giftKey;
+        state.profile.diamonds -= cost;
         syncUI();
-        showGiftBanner(emoji, `آپ نے ${name} (${cost} 💎) بھیجا!`);
-        appendChat('سسٹم', `آپ نے ${emoji} ${name} (${cost} 💎) بھیجا`, true);
+        if (state.user && db) {
+          db.collection('users').doc(state.user.uid).update({ diamonds: state.profile.diamonds }).catch(() => {});
+        }
+        showGiftBanner(emoji, `${name} (${cost} 💎)`);
+        appendChat(state.profile.name, `${emoji} ${name} (${cost} 💎)`, true, null);
         if (state.dataConn && state.dataConn.open) {
-          state.dataConn.send({ type: 'gift', name, emoji, cost, sender: myName });
+          state.dataConn.send({ type: 'gift', giftKey, name, emoji, cost, sender: state.profile.name });
         }
       });
     });
@@ -567,32 +808,31 @@
       const input = document.getElementById('chat-input');
       const text = input.value.trim();
       if (!text) return;
-      const myName = document.getElementById('in-name').value.trim() || 'میں';
-      appendChat(myName, text, true);
+      appendChat(state.profile.name, text, true, null);
       if (state.dataConn && state.dataConn.open) {
-        state.dataConn.send({ type: 'chat', text, sender: myName });
+        state.dataConn.send({ type: 'chat', text, lang: state.lang, sender: state.profile.name });
       }
       input.value = '';
     });
 
     document.getElementById('btn-unlock').addEventListener('click', () => {
-      const pin = document.getElementById('in-pin').value.trim();
-      if (pin === '1234') {
+      if (document.getElementById('in-pin').value.trim() === '1234') {
         document.getElementById('admin-lock').classList.add('hidden');
         document.getElementById('admin-panel').classList.remove('hidden');
-        showToast('ایڈمن پینل کھل گیا');
       } else {
-        showToast('غلط پن — ڈیفالٹ پن 1234 ہے');
+        showToast('PIN: 1234');
       }
     });
 
     document.querySelectorAll('.add-dia-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const amt = parseInt(btn.dataset.add, 10);
-        state.diamonds += amt;
-        saveState();
+        state.profile.diamonds = (state.profile.diamonds || 0) + amt;
         syncUI();
-        showToast(`+${amt} مفت ڈائمنڈز شامل ہو گئے`);
+        if (state.user && db) {
+          db.collection('users').doc(state.user.uid).update({ diamonds: state.profile.diamonds }).catch(() => {});
+        }
+        showToast(`+${amt} 💎`);
       });
     });
 
@@ -601,21 +841,56 @@
       const s = parseInt(document.getElementById('adm-share').value, 10);
       state.ratePerMin = Number.isFinite(r) && r >= 0 ? r : 20;
       state.hostSharePct = Number.isFinite(s) && s >= 10 && s <= 100 ? s : 60;
-      saveState();
-      syncUI();
-      showToast('سیٹنگز محفوظ ہو گئیں');
+      showToast('Saved');
     });
 
     document.getElementById('btn-reset-stats').addEventListener('click', () => {
-      state.diamonds = 1000;
-      state.beans = 0;
-      state.totalMinutes = 0;
-      saveState();
+      state.profile.diamonds = 1000;
+      state.profile.beans = 0;
+      state.profile.totalMinutes = 0;
       syncUI();
-      showToast('حساب ری سیٹ کر دیا گیا');
+      if (state.user && db) {
+        db.collection('users').doc(state.user.uid).update({ diamonds: 1000, beans: 0, totalMinutes: 0 }).catch(() => {});
+      }
+      showToast('Reset');
     });
 
-    syncUI();
+    if (auth && db) {
+      auth.onAuthStateChanged(async user => {
+        state.user = user;
+        if (user) {
+          document.getElementById('auth-screen').classList.add('hidden');
+          document.getElementById('app-main').classList.remove('hidden');
+          document.getElementById('app-nav').classList.remove('hidden');
+
+          const docRef = db.collection('users').doc(user.uid);
+          const snap = await docRef.get().catch(() => null);
+          if (snap && snap.exists) {
+            state.profile = snap.data();
+          } else {
+            state.profile = { uid: user.uid, name: user.email.split('@')[0], gender: 'male', lang: state.lang, diamonds: 1000, beans: 0, totalMinutes: 0, online: true, peerId: `lm-${user.uid}` };
+            await docRef.set(state.profile).catch(() => {});
+          }
+          await docRef.update({ online: true, peerId: `lm-${user.uid}` }).catch(() => {});
+          syncUI();
+          initPeerForUser(user.uid);
+
+          if (state.unsubUsers) state.unsubUsers();
+          state.unsubUsers = db.collection('users').where('online', '==', true).onSnapshot(qs => {
+            state.onlineUsers = qs.docs.map(d => d.data());
+            renderUsers();
+          });
+        } else {
+          if (state.unsubUsers) state.unsubUsers();
+          document.getElementById('auth-screen').classList.remove('hidden');
+          document.getElementById('app-main').classList.add('hidden');
+          document.getElementById('app-nav').classList.add('hidden');
+          document.getElementById('conn-badge').textContent = 'لاگ ان کریں';
+        }
+      });
+    }
+
+    applyLang();
   </script>
 </body>
 </html>
